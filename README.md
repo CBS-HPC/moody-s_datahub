@@ -93,6 +93,21 @@ configured `local_path` take precedence. Without either, select a remote
 product and table first; incomplete selection raises a clear `ValueError`.
 File existence alone does not verify download completeness or integrity.
 
+In the development version, a download with one effective worker runs without
+a worker pool. To try bounded I/O threads before a large extraction, explicitly
+stage its selected files:
+
+```python
+SFTP.download_all(num_workers=4, async_mode=False, pool_method="threading")
+```
+
+Each transfer opens its own SFTP connection. Setting
+`SFTP.pool_method = "threading"` makes threads the session default instead,
+including the downloads that `polars_all()` and `export_all()` start
+internally. Otherwise multi-worker downloads keep the existing platform
+backend. `num_workers` does not control Polars' native scan threads. Do not run
+overlapping calls against the same download cache.
+
 When `output_root` is set, auto-generated processed outputs are written below
 that root. Explicit `destination` values in `process_all()` still take
 precedence and keep the existing behavior.

@@ -452,7 +452,16 @@ nested row-parser pools. Multiple files can still use bounded file workers.
 Mixed inferred types cause a second bounded parse with consistent column types,
 preserving leading zeros in textual identifiers. Projection keeps the columns
 needed by structured BvD filters on both pandas and Polars paths.
-Windows downloads use bounded threads; Unix downloads retain process workers.
+Multi-worker downloads default to threads on Windows and process workers on
+Unix. In the development version, `download_all(pool_method="threading")`
+opts into bounded I/O threads on either platform, with a separate SFTP
+connection per transfer. Use `num_workers` to set the transfer ceiling and
+`async_mode=False` to wait for completion and get transfer errors in the caller.
+One effective worker runs directly (in a background thread if asynchronous),
+without a process pool or thread executor. Without the argument, downloads
+follow the session: `Sftp.pool_method = "threading"` selects threads, including
+the downloads started internally by `polars_all()` and `export_all()`;
+otherwise the platform backend is kept.
 Polars' process-wide native thread pool is not resized by `num_workers`: set
 `POLARS_MAX_THREADS` before import if an explicit CPU cap is required. Avoid
 concurrent extractions using the same cache until cache locking is implemented.

@@ -1675,7 +1675,7 @@ def test_download_all_async_preserves_flags_and_marks_in_progress(monkeypatch):
 
     started = {"value": False}
 
-    class FakeProcess:
+    class FakeThread:
         def __init__(self, target=None, kwargs=None):
             self.target = target
             self.kwargs = kwargs
@@ -1683,7 +1683,7 @@ def test_download_all_async_preserves_flags_and_marks_in_progress(monkeypatch):
         def start(self):
             started["value"] = True
 
-    monkeypatch.setattr("moodys_datahub.process.Process", FakeProcess)
+    monkeypatch.setattr("moodys_datahub.process.Thread", FakeThread)
 
     proc.download_all(async_mode=True, num_workers=1)
 

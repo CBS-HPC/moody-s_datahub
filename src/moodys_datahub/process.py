@@ -9,6 +9,7 @@ from datetime import datetime
 from multiprocessing import Process, cpu_count
 from pathlib import Path
 from threading import Thread
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -40,6 +41,7 @@ from .utils import (
     _load_pl,
     _normalize_bvd_clause,
     _normalize_bvd_clause_group,
+    _resolve_worker_count,
     _run_parallel,
     _save_chunks,
     _save_files_pd,
@@ -78,6 +80,15 @@ def _filter_metadata_table(df: pd.DataFrame, table: str) -> pd.DataFrame:
         .astype("string")
         .str.contains(str(table), case=False, na=False, regex=False)
     ]
+
+
+# Session state that download/processing workers never read. Pool tasks pickle
+# their function, so a bound method on the full session would copy these into
+# every task and every worker process.
+_WORKER_EXCLUDED_STATE = frozenset(
+    {"dfs", "_bvd_list", "_and_bvd_list", "_or_bvd_list"}
+)
+_FRAME_TYPES = (pd.DataFrame, pl.DataFrame, pl.LazyFrame)
 
 
 class _Process(_Selection):
@@ -1203,6 +1214,7 @@ class _Process(_Selection):
                 batches = batch_list(files, num_workers)
 
             lists = []
+            worker = self._worker_snapshot()
 
             print(f"Processing {len(files)} files in Parallel")
 
@@ -1224,7 +1236,7 @@ class _Process(_Selection):
                     for file in batch
                 ]
                 list_batch = _run_parallel(
-                    fnc=self._process_parallel,
+                    fnc=worker._process_parallel,
                     params_list=params_list,
                     n_total=len(batch),
                     num_workers=num_workers,
@@ -1589,8 +1601,23 @@ class _Process(_Selection):
         num_workers: int = None,
         async_mode: bool = True,
         dry_run: bool = False,
+        *,
+        pool_method: Literal["threading"] | None = None,
     ):
-        """Download missing remote files to the local path, optionally in async mode."""
+        """Download missing files, optionally in the background.
+
+        One effective worker runs without a worker pool. Pass
+        ``pool_method="threading"`` to opt into bounded I/O threads, each
+        transfer opening its own SFTP connection. ``None`` follows the session:
+        threads when ``Sftp.pool_method`` is ``"threading"`` (the Windows
+        default), otherwise the platform's existing process backend. Internal
+        downloads by ``polars_all()`` and ``export_all()`` follow the session
+        the same way. ``num_workers`` remains an upper bound and does not
+        change the native Polars thread pool.
+        """
+
+        if pool_method not in (None, "threading"):
+            raise ValueError('Download pool_method must be None or "threading".')
 
         if dry_run:
             return build_download_preflight(self, files=files)
@@ -1599,7 +1626,11 @@ class _Process(_Selection):
         if isinstance(files, (str, os.PathLike)):
             files = [os.fspath(files)]
         files, _ = self._check_args(files)
-        pool_method = "fork" if hasattr(os, "fork") else "threading"
+        if pool_method is None:
+            session_threads = getattr(self, "_pool_method", None) == "threading"
+            pool_method = (
+                "fork" if hasattr(os, "fork") and not session_threads else "threading"
+            )
 
         # Set num_workers
         num_workers = set_workers(num_workers, int(cpu_count() - 2))
@@ -1619,45 +1650,34 @@ class _Process(_Selection):
             )
         ]
 
-        if missing_files:
-            print(f"Downloading {len(missing_files)} of {len(files)} files ")
-            if async_mode:
-                background = Process if pool_method == "fork" else Thread
-                process = background(
-                    target=_run_parallel,
-                    kwargs={
-                        "fnc": self._get_file,
-                        "params_list": [
-                            (file, remote_sizes.get(os.path.basename(file)))
-                            for file in missing_files
-                        ],
-                        "n_total": len(missing_files),
-                        "num_workers": num_workers,
-                        "pool_method": pool_method,
-                        "msg": "Downloading",
-                    },
-                )
-                process.start()
-                self._download_finished = False
-            else:
-                try:
-                    _run_parallel(
-                        fnc=self._get_file,
-                        params_list=[
-                            (file, remote_sizes.get(os.path.basename(file)))
-                            for file in missing_files
-                        ],
-                        n_total=len(missing_files),
-                        num_workers=num_workers,
-                        pool_method=pool_method,
-                        msg="Downloading",
-                    )
-                    self._download_finished = True
-                except Exception:
-                    self._download_finished = False
-                    raise
-        else:
+        if not missing_files:
             print("All files are already downloaded")
+            self._download_finished = True
+            return
+
+        print(f"Downloading {len(missing_files)} of {len(files)} files ")
+        dispatch = dict(
+            fnc=self._worker_snapshot()._get_file,
+            params_list=[
+                (file, remote_sizes.get(os.path.basename(file)))
+                for file in missing_files
+            ],
+            n_total=len(missing_files),
+            num_workers=num_workers,
+            pool_method=pool_method,
+            msg="Downloading",
+            direct_single=True,
+        )
+        self._download_finished = False
+        if async_mode:
+            use_process = (
+                pool_method == "fork"
+                and _resolve_worker_count(num_workers, len(missing_files)) > 1
+            )
+            background = Process if use_process else Thread
+            background(target=_run_parallel, kwargs=dispatch).start()
+        else:
+            _run_parallel(**dispatch)
             self._download_finished = True
 
     def resolve_cache_file(self, file: str) -> str:
@@ -1720,6 +1740,23 @@ class _Process(_Selection):
                 }
         except Exception:
             return {}
+
+    def _worker_snapshot(self):
+        """Return a light copy of the session for pool workers.
+
+        It omits results, metadata frames and BvD filter lists, and freezes the
+        selection at dispatch so later table changes cannot redirect workers.
+        """
+        snapshot = object.__new__(type(self))
+        snapshot.__dict__.update(
+            {
+                key: value
+                for key, value in vars(self).items()
+                if key not in _WORKER_EXCLUDED_STATE
+                and not isinstance(value, _FRAME_TYPES)
+            }
+        )
+        return snapshot
 
     def _get_file(self, file):
         remote_size = None

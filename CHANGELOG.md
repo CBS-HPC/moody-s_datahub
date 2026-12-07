@@ -2,6 +2,24 @@
 
 All notable changes to this project should be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `download_all(pool_method="threading")` opts into bounded I/O threads, each
+  transfer opening its own SFTP connection. Without the argument, downloads
+  follow the session: `Sftp.pool_method = "threading"` (the Windows default)
+  selects threads, including the internal downloads of `polars_all()` and
+  `export_all()`; otherwise the existing process backend is kept.
+
+### Changed
+- Download and pandas per-file workers receive a light session snapshot
+  instead of the whole client, so retained results (`dfs`), metadata frames
+  and BvD filter lists are no longer copied into every task and worker
+  process. The snapshot is taken at dispatch, so a background download keeps
+  the selection it started with even if another table is selected meanwhile.
+- A download with one effective worker runs directly, without a worker pool;
+  an asynchronous single download runs in one background thread.
+
 ## [1.5.0] - 2026-11-23
 
 ### Added

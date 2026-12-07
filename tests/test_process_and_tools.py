@@ -1,4 +1,5 @@
 import asyncio
+from multiprocessing.reduction import ForkingPickler
 from pathlib import Path
 
 import pandas as pd
@@ -1203,6 +1204,49 @@ def test_pandas_all_parallel_batches_and_saves(monkeypatch):
     assert file_names == ["joined.csv"]
     assert proc.last_process_engine == "pandas"
     assert proc.last_process_reason == "direct"
+
+
+def test_pandas_all_dispatches_worker_snapshot_not_client(monkeypatch):
+    class UnpicklableResult:
+        def __reduce__(self):
+            raise TypeError("client results must not be pickled into worker tasks")
+
+    proc = _make_dummy_process()
+    proc.concat_files = True
+    proc.output_format = [".csv"]
+    proc.dfs = UnpicklableResult()
+    dispatched = []
+
+    monkeypatch.setattr(DummyProcess, "_check_download", lambda self, files: True)
+    monkeypatch.setattr(
+        DummyProcess,
+        "_validate_args",
+        lambda self, **kwargs: (
+            kwargs["select_cols"],
+            kwargs["files"],
+            kwargs["destination"],
+        ),
+    )
+    monkeypatch.setattr(
+        "moodys_datahub.process.set_workers", lambda num_workers, default: 2
+    )
+
+    def fake_run_parallel(**kwargs):
+        # A process pool pickles the dispatched function into every task.
+        ForkingPickler.dumps(kwargs["fnc"])
+        dispatched.append(kwargs["fnc"])
+        return [[pd.DataFrame({"value": [1]}), None, False]]
+
+    monkeypatch.setattr("moodys_datahub.process._run_parallel", fake_run_parallel)
+    monkeypatch.setattr(
+        "moodys_datahub.process._save_chunks",
+        lambda **kwargs: (pd.DataFrame({"value": [1]}), ["joined.csv"]),
+    )
+
+    proc.pandas_all(files=["a.csv", "b.csv"], num_workers=2)
+
+    assert dispatched
+    assert all(fnc.__self__ is not proc for fnc in dispatched)
 
 
 def test_process_all_dry_run_returns_report(tmp_path):

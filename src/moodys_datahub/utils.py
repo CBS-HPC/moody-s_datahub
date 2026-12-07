@@ -94,9 +94,7 @@ def _read_file_schema(file: str) -> list[str]:
 
 
 # Dependency functions
-def _create_workers(
-    num_workers: int = -1, n_total: int = None, pool_method=None, query=None
-):
+def _resolve_worker_count(num_workers: int, n_total: int) -> int:
     if num_workers < 1:
         num_workers = max(1, int(psutil.virtual_memory().total / (1024**3) / 12))
 
@@ -105,6 +103,14 @@ def _create_workers(
 
     if num_workers > n_total:
         num_workers = int(n_total)
+
+    return num_workers
+
+
+def _create_workers(
+    num_workers: int = -1, n_total: int = None, pool_method=None, query=None
+):
+    num_workers = _resolve_worker_count(num_workers, n_total)
 
     print(f"------ Creating Worker Pool of {num_workers}")
 
@@ -140,7 +146,19 @@ def _run_parallel(
     num_workers: int = -1,
     pool_method: str = None,
     msg: str = "Process",
+    direct_single: bool = False,
 ):
+    if direct_single and _resolve_worker_count(num_workers, n_total) <= 1:
+        # A one-worker pool adds a process and task serialization for nothing.
+        print(f"------ {msg} {n_total} files without a worker pool")
+        try:
+            return [
+                fnc(params)
+                for params in tqdm(params_list, total=n_total, mininterval=0.1)
+            ]
+        except Exception as e:
+            raise RuntimeError(f"Parallel {msg} failed: {e}") from e
+
     worker_pool, method = _create_workers(num_workers, n_total, pool_method)
     lists = []
     try:
