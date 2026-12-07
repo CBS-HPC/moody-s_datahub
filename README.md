@@ -108,11 +108,11 @@ internally. Otherwise multi-worker downloads keep the existing platform
 backend. `num_workers` does not control Polars' native scan threads. Do not run
 overlapping calls against the same download cache.
 
-When `num_workers` is omitted, automatic worker counts use the CPUs this
-process may actually use (CPU affinity and, on Linux, any cgroup v2 CPU quota)
-and the cgroup v2 memory limit when it is below host RAM. Explicit
-`num_workers` values are unchanged. This is a ceiling heuristic, not a memory
-guarantee.
+Automatic download worker counts use CPU affinity and any Linux cgroup v2 CPU
+quota. Pandas file processing also uses the lower of host RAM and the cgroup
+v2 memory limit for its memory-based worker count. Explicit `num_workers`
+values keep their existing behavior. These heuristics do not guarantee a
+memory ceiling.
 
 When `output_root` is set, auto-generated processed outputs are written below
 that root. Explicit `destination` values in `process_all()` still take

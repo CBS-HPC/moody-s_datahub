@@ -1,8 +1,9 @@
+import os
 from types import SimpleNamespace
 
 import pytest
 
-from moodys_datahub import utils
+from moodys_datahub import Sftp, utils
 from moodys_datahub.process import _Process
 
 GIB = 1024**3
@@ -179,3 +180,42 @@ def test_download_all_default_uses_effective_cpus(monkeypatch, requested, expect
     proc.download_all(files=files, num_workers=requested, async_mode=False)
 
     assert calls[0]["num_workers"] == expected
+
+
+@pytest.mark.parametrize(
+    ("cpu_quota", "memory_limit_gib", "requested", "expected"),
+    [(8, 24, -1, 2), (2, 96, -1, 2), (2, 24, 6, 6)],
+)
+def test_pandas_dispatch_respects_container_limits_only_for_auto_workers(
+    tmp_path, monkeypatch, cpu_quota, memory_limit_gib, requested, expected
+):
+    monkeypatch.setattr(utils, "cpu_count", lambda: 128)
+    monkeypatch.setattr(
+        utils.psutil, "virtual_memory", lambda: SimpleNamespace(total=1024 * GIB)
+    )
+    monkeypatch.setattr(os, "process_cpu_count", lambda: 128, raising=False)
+    monkeypatch.setattr(utils, "_cgroup_cpu_limit", lambda: cpu_quota)
+    monkeypatch.setattr(utils, "_cgroup_memory_limit", lambda: memory_limit_gib * GIB)
+
+    client = Sftp(offline=True, interactive=False)
+    client._max_path_length = 10_000
+    client.output_format = None
+    files = [tmp_path / f"part-{i}.csv" for i in range(8)]
+    for i, file in enumerate(files):
+        file.write_text(f"value\n{i}\n", encoding="utf-8")
+
+    budgets = []
+
+    def run_inline(*, fnc, params_list, num_workers, **kwargs):
+        budgets.append(num_workers)
+        return [fnc(params) for params in params_list]
+
+    monkeypatch.setattr("moodys_datahub.process._run_parallel", run_inline)
+
+    result, _ = client.process_all(
+        files=files, query="value >= 0", num_workers=requested
+    )
+
+    assert client.last_process_engine == "pandas"
+    assert result["value"].tolist() == list(range(8))
+    assert budgets and set(budgets) == {expected}

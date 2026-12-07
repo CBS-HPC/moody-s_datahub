@@ -14,7 +14,6 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 import polars as pl
-import psutil
 
 from .export import _export_all
 from .load_data import _country_codes, _table_dates, _table_dictionary
@@ -1292,10 +1291,7 @@ class _Process(_Selection):
             query=query,
         )
 
-        # Set num_workers
-        num_workers = set_workers(
-            num_workers, int(psutil.virtual_memory().total / (1024**3) / 12)
-        )
+        num_workers = set_workers(num_workers, _resolve_worker_count(-1, len(files)))
 
         # Read multithreaded
         if num_workers != 1 and len(files) > 1:

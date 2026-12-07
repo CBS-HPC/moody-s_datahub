@@ -19,11 +19,11 @@ All notable changes to this project should be documented in this file.
   the selection it started with even if another table is selected meanwhile.
 - A download with one effective worker runs directly, without a worker pool;
   an asynchronous single download runs in one background thread.
-- Automatic worker counts are container-aware: they use the CPUs the process
-  may use (CPU affinity and Linux cgroup v2 CPU quotas) instead of the host CPU
-  count, and the cgroup v2 memory limit when it is below host RAM. Unlimited,
-  missing or unreadable cgroup files fall back to host values. Explicit
-  `num_workers` values are unchanged, and counts can only go down.
+- Automatic download and processing worker counts use CPU affinity and Linux
+  cgroup v2 CPU quotas. Pandas file processing also respects the lower of host
+  RAM and the cgroup v2 memory limit, including when `process_all()` selects
+  pandas. Unlimited, missing or unreadable cgroup limits do not add a cap.
+  Explicit `num_workers` values keep their existing behavior.
 
 ### Removed
 - Dropped Python 3.10, which reached end-of-life in October 2026, and its
