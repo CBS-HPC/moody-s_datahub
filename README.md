@@ -93,7 +93,7 @@ configured `local_path` take precedence. Without either, select a remote
 product and table first; incomplete selection raises a clear `ValueError`.
 File existence alone does not verify download completeness or integrity.
 
-In the development version, a download with one effective worker runs without
+Since 1.6.0, a download with one effective worker runs without
 a worker pool. To try bounded I/O threads before a large extraction, explicitly
 stage its selected files:
 
@@ -439,7 +439,7 @@ If you want a pinned wheel from a specific GitHub release, install it directly
 from the release assets:
 
 ```bash
-pip install https://github.com/CBS-HPC/moody-s_datahub/releases/download/v1.5.0/moodys_datahub-1.5.0-py3-none-any.whl
+pip install https://github.com/CBS-HPC/moody-s_datahub/releases/download/v1.6.0/moodys_datahub-1.6.0-py3-none-any.whl
 ```
 
 ### Install from a local wheel
@@ -448,7 +448,7 @@ Build the package locally and install the wheel from `dist/`:
 
 ```bash
 python -m build
-pip install dist/moodys_datahub-1.5.0-py3-none-any.whl
+pip install dist/moodys_datahub-1.6.0-py3-none-any.whl
 ```
 
 The package pins `paramiko==3.5.1` because the current `pysftp` dependency is

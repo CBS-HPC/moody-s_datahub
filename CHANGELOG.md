@@ -2,7 +2,7 @@
 
 All notable changes to this project should be documented in this file.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-07
 
 ### Added
 - `download_all(pool_method="threading")` opts into bounded I/O threads, each

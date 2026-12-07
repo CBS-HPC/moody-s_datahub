@@ -462,7 +462,7 @@ Mixed inferred types cause a second bounded parse with consistent column types,
 preserving leading zeros in textual identifiers. Projection keeps the columns
 needed by structured BvD filters on both pandas and Polars paths.
 Multi-worker downloads default to threads on Windows and process workers on
-Unix. In the development version, `download_all(pool_method="threading")`
+Unix. Since 1.6.0, `download_all(pool_method="threading")`
 opts into bounded I/O threads on either platform, with a separate SFTP
 connection per transfer. Use `num_workers` to set the transfer ceiling and
 `async_mode=False` to wait for completion and get transfer errors in the caller.
