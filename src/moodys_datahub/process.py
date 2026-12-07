@@ -6,7 +6,7 @@ import re
 import time
 from copy import deepcopy
 from datetime import datetime
-from multiprocessing import Process, cpu_count
+from multiprocessing import Process
 from pathlib import Path
 from threading import Thread
 from typing import Literal
@@ -35,6 +35,7 @@ from .utils import (
     _check_list_format,
     _collect_bvd_clause_columns,
     _construct_query,
+    _default_workers,
     _letters_only_regex,
     _load_csv_table,
     _load_pd,
@@ -1526,7 +1527,7 @@ class _Process(_Selection):
 
             print(f"Processing  {len(files)} files using polars")
             # Resolve once so downloads and saving use the same worker budget.
-            num_workers = set_workers(num_workers, int(cpu_count() - 2))
+            num_workers = set_workers(num_workers, _default_workers())
 
             dfs = self._process_polars(
                 files,
@@ -1633,7 +1634,7 @@ class _Process(_Selection):
             )
 
         # Set num_workers
-        num_workers = set_workers(num_workers, int(cpu_count() - 2))
+        num_workers = set_workers(num_workers, _default_workers())
 
         self._download_finished = None
 

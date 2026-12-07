@@ -462,6 +462,11 @@ without a process pool or thread executor. Without the argument, downloads
 follow the session: `Sftp.pool_method = "threading"` selects threads, including
 the downloads started internally by `polars_all()` and `export_all()`;
 otherwise the platform backend is kept.
+Automatic worker counts (when `num_workers` is omitted) use the CPUs the
+process may actually use, via CPU affinity and any Linux cgroup v2 CPU quota,
+and the cgroup v2 memory limit when it is below host RAM. Unlimited, missing or
+unreadable cgroup files fall back to host values. Explicit `num_workers`
+values are unchanged.
 Polars' process-wide native thread pool is not resized by `num_workers`: set
 `POLARS_MAX_THREADS` before import if an explicit CPU cap is required. Avoid
 concurrent extractions using the same cache until cache locking is implemented.

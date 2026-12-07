@@ -24,6 +24,7 @@ from .load_data import _table_match, _table_names
 from .utils import (
     SaveFormat,
     _check_list_format,
+    _default_workers,
     _join_remote_path,
     _normalize_remote_path,
     _run_parallel,
@@ -751,7 +752,7 @@ class _Connection:
 
         # Define worker
         if num_workers is None:
-            num_workers = int(cpu_count() - 2)
+            num_workers = _default_workers()
 
         if isinstance(num_workers, (int, float, complex)) and num_workers != 1:
             num_workers = int(num_workers)

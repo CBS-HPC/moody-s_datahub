@@ -93,10 +93,85 @@ def _read_file_schema(file: str) -> list[str]:
     )
 
 
+_CGROUP_ROOT = "/sys/fs/cgroup"
+_PROC_SELF_CGROUP = "/proc/self/cgroup"
+
+
+def _cgroup_dirs(root=None, proc_cgroup=None) -> list[str]:
+    """Return this process's cgroup v2 directory and its ancestors."""
+    root = root or _CGROUP_ROOT
+    try:
+        with open(proc_cgroup or _PROC_SELF_CGROUP, encoding="utf-8") as handle:
+            entries = handle.read().splitlines()
+    except OSError:
+        return []
+    path = next((line[3:] for line in entries if line.startswith("0::")), None)
+    if path is None:
+        return []
+    parts = [part for part in path.split("/") if part]
+    return [os.path.join(root, *parts[:depth]) for depth in range(len(parts), -1, -1)]
+
+
+def _cgroup_fields(path: str) -> list[str]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read().split()
+    except OSError:
+        return []
+
+
+def _cgroup_memory_limit(root=None, proc_cgroup=None) -> int | None:
+    """Tightest cgroup v2 memory limit in bytes; None when unlimited or unknown."""
+    limits = [
+        int(fields[0])
+        for directory in _cgroup_dirs(root, proc_cgroup)
+        if (fields := _cgroup_fields(os.path.join(directory, "memory.max")))
+        and fields[0].isdigit()
+    ]
+    return min(limits, default=None)
+
+
+def _cgroup_cpu_limit(root=None, proc_cgroup=None) -> int | None:
+    """Tightest cgroup v2 CPU quota in whole CPUs; None when unlimited or unknown."""
+    limits = []
+    for directory in _cgroup_dirs(root, proc_cgroup):
+        fields = _cgroup_fields(os.path.join(directory, "cpu.max"))
+        if len(fields) == 2 and fields[0].isdigit() and fields[1].isdigit():
+            if int(fields[1]) > 0:
+                limits.append(max(1, ceil(int(fields[0]) / int(fields[1]))))
+    return min(limits, default=None)
+
+
+def _effective_cpu_count() -> int:
+    """CPUs this process may use: affinity and cgroup quota, never above host."""
+    if hasattr(os, "process_cpu_count"):
+        count = os.process_cpu_count()
+    elif hasattr(os, "sched_getaffinity"):
+        count = len(os.sched_getaffinity(0))
+    else:
+        count = None
+    count = min(count or cpu_count(), cpu_count())
+    quota = _cgroup_cpu_limit()
+    return max(1, min(count, quota) if quota else count)
+
+
+def _effective_memory_bytes() -> int:
+    """Memory this process may use: the cgroup limit when below host RAM."""
+    total = psutil.virtual_memory().total
+    limit = _cgroup_memory_limit()
+    return min(total, limit) if limit else total
+
+
+def _default_workers() -> int:
+    """Automatic worker default: effective CPUs minus two, at least one."""
+    return max(1, _effective_cpu_count() - 2)
+
+
 # Dependency functions
 def _resolve_worker_count(num_workers: int, n_total: int) -> int:
     if num_workers < 1:
-        num_workers = max(1, int(psutil.virtual_memory().total / (1024**3) / 12))
+        memory_workers = int(_effective_memory_bytes() / (1024**3) / 12)
+        num_workers = max(1, min(memory_workers, _effective_cpu_count()))
 
     if num_workers > int(cpu_count()):
         num_workers = int(cpu_count())
@@ -1445,7 +1520,7 @@ def fuzzy_query(
 
     # Determine the number of workers if not specified
     if not num_workers or num_workers < 0:
-        num_workers = max(1, cpu_count() - 2)
+        num_workers = _default_workers()
 
     # Ensure number of workers is not greater than the number of names
     if len(names) < num_workers:
@@ -1706,7 +1781,7 @@ class CompanyNameFuzzyMatcher:
 
     def search(self, names: list, cut_off: int = 50, num_workers: int = None):
         if not num_workers or num_workers < 0:
-            num_workers = max(1, cpu_count() - 2)
+            num_workers = _default_workers()
 
         search_names = [self.normalize_company_name(name) for name in names]
         search_names = [name for name in search_names if name is not None]

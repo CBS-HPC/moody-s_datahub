@@ -19,6 +19,11 @@ All notable changes to this project should be documented in this file.
   the selection it started with even if another table is selected meanwhile.
 - A download with one effective worker runs directly, without a worker pool;
   an asynchronous single download runs in one background thread.
+- Automatic worker counts are container-aware: they use the CPUs the process
+  may use (CPU affinity and Linux cgroup v2 CPU quotas) instead of the host CPU
+  count, and the cgroup v2 memory limit when it is below host RAM. Unlimited,
+  missing or unreadable cgroup files fall back to host values. Explicit
+  `num_workers` values are unchanged, and counts can only go down.
 
 ## [1.5.0] - 2026-11-23
 

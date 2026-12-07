@@ -5,7 +5,6 @@ import importlib.resources as pkg_resources
 import os
 import shutil
 from datetime import datetime
-from multiprocessing import cpu_count
 from pathlib import Path
 
 import pandas as pd
@@ -29,6 +28,7 @@ from .profile_scan import (
 from .utils import (
     SaveFormat,
     _bvd_changes_ray,
+    _default_workers,
     _letters_only_regex,
     _read_file_schema,
     _read_pd,
@@ -785,7 +785,7 @@ class Sftp(_Process):
 
         # Determine the number of workers if not specified
         if not num_workers or num_workers < 0:
-            num_workers = max(1, cpu_count() - 2)
+            num_workers = _default_workers()
 
         country_codes, known_codes = resolve_country_filters(
             names, country=country, countries_by_name=countries_by_name
@@ -1028,7 +1028,7 @@ class Sftp(_Process):
 
         # Determine the number of workers if not specified
         if not num_workers or num_workers < 0:
-            num_workers = max(1, cpu_count() - 2)
+            num_workers = _default_workers()
 
         SFTP = copy.deepcopy(self)
         SFTP._object_defaults()
