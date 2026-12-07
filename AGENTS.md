@@ -33,13 +33,22 @@ Main source files:
 
 ## Environment and Tests
 
-Use the project conda environment when available:
+Use a uv-managed virtual environment inside the project, not conda. Both
+`.venv/` and `.venv-local/` are git-ignored; never commit an environment.
 
 ```powershell
-conda activate moody_datahub
+uv venv .venv --python 3.13
+uv pip install --python .venv\Scripts\python.exe --link-mode=copy -r pyproject.toml --extra dev
+.venv\Scripts\activate
 $env:PYTHONPATH = "src"
 python -m pytest -q
 ```
+
+The checkout lives in OneDrive: use `--link-mode=copy`, and if an existing
+`.venv` is a cloud-only placeholder that will not open, create `.venv-local`
+instead rather than deleting it. OneDrive can also delay git writes; if a
+commit fails to append `.git/logs/HEAD`, retry with
+`git -c windows.appendAtomically=false commit ...` instead of changing config.
 
 Useful focused checks:
 
