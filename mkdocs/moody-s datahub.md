@@ -30,7 +30,7 @@ returns completed output paths and never overwrites an existing output.
 For details, restrictions and dry-run examples, see the
 [streaming export reference](api_reference.md#export_all).
 Existing `process_all()` and `polars_all()` return types remain unchanged.
-Python 3.10 uses Polars >=2.0,<2.1; Python 3.11+ uses Polars >=2.1,<3.
+It requires Python 3.11+ and Polars >=2.1,<3; Python 3.10 users stay on 1.5.0.
 GPU work is deferred.
 
 ### Interactive notebook workflow

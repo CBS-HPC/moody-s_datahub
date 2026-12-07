@@ -310,8 +310,9 @@ the existing return contracts are unchanged.
   validation are deferred if files are not local. Permissions, disk/spill space
   and hard-link support cannot be proven by this read-only check.
 
-Polars 2.1 requires Python 3.11+; the Python 3.10 dependency stays on Polars
-2.0. Both supported lines use the streaming engine for the shared lazy path.
+The package requires Python 3.11+ and Polars >=2.1,<3 (since 1.6.0; Python
+3.10 with Polars 2.0 stays on 1.5.0). The shared lazy path uses the streaming
+engine.
 Streaming is not a fixed RAM limit: supported intermediate operations may
 spill, downloads still need storage, and `process_all()` / `polars_all()`
 still materialize their complete result. `process_all()` also converts to pandas.

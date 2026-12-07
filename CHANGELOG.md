@@ -25,6 +25,11 @@ All notable changes to this project should be documented in this file.
   missing or unreadable cgroup files fall back to host values. Explicit
   `num_workers` values are unchanged, and counts can only go down.
 
+### Removed
+- Dropped Python 3.10, which reached end-of-life in October 2026, and its
+  Polars 2.0 compatibility line. 1.6.0 requires Python 3.11+ and
+  Polars >=2.1,<3; Python 3.10 environments keep 1.5.0.
+
 ### Documentation
 - Documented the result lifecycle for large extractions: materializing methods
   also keep their result in `SFTP.dfs`, which table selection clears but

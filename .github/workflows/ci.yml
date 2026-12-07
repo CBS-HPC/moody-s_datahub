@@ -11,15 +11,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
         polars: [latest]
         include:
           - os: windows-latest
             python-version: "3.13"
             polars: latest
-          - os: ubuntu-latest
-            python-version: "3.10"
-            polars: "2.0.0"
           - os: ubuntu-latest
             python-version: "3.11"
             polars: "2.1.0"

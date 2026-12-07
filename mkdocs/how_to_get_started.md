@@ -497,8 +497,8 @@ for filesystem hard-link requirements and read-only preflight limitations.
 To obtain a DataFrame instead, keep using `polars_all()` for Polars or
 `process_all()` for pandas. Both materialize the complete result. Set
 `POLARS_MAX_THREADS` before importing this package if you need a native CPU cap;
-`num_workers` controls downloads, not that pool. Python 3.11+ uses Polars 2.1;
-Python 3.10 uses Polars 2.0. GPU work is not included.
+`num_workers` controls downloads, not that pool. The package requires Python
+3.11+ with Polars 2.1 or newer. GPU work is not included.
 
 ### Profile table structure before large processing
 

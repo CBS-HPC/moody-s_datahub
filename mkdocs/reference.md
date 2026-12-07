@@ -73,7 +73,8 @@ Non-interactive discovery skips unknown exports with one warning and exposes
   supports structured BvD/date and Polars-expression filters, retains inputs
   and refuses overwrites. See the [export reference](api_reference.md#export_all)
   for destination semantics, hard-link requirements and dry-run limitations.
-- Python 3.11+ targets Polars 2.1; Python 3.10 stays on Polars 2.0. Existing
+- Python 3.11+ with Polars 2.1 or newer is required; Python 3.10 stays on
+  1.5.0. Existing
   DataFrame methods still materialize results; `process_all()` still returns
   pandas. GPU work is deferred.
 - `download_root` controls where remote files are cached. If it is not set, the

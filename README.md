@@ -213,8 +213,8 @@ yet supported.
 
 ### Polars and file-only extraction in 1.5.0
 
-Version 1.5.0 requires Polars >=2.1,<3 on Python 3.11+ and >=2.0,<2.1 on
-Python 3.10. Existing `process_all()` and `polars_all()` return types are
+Since 1.6.0 the package requires Python 3.11+ and Polars >=2.1,<3; Python
+3.10 and its Polars 2.0 line stay on 1.5.0. Existing `process_all()` and `polars_all()` return types are
 unchanged. GPU acceleration is not included.
 
 Use `process_all()` as the default high-level API. It auto-selects the backend
@@ -457,7 +457,7 @@ that pin intact unless the SFTP backend is migrated away from `pysftp`.
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11+
 - Access to a Moody's DataHub SFTP export
 - For CBS users: a personal private key (`.pem`) issued for the CBS SFTP setup
 

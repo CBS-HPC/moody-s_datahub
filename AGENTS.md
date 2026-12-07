@@ -31,6 +31,25 @@ Main source files:
   reverts unless explicitly requested.
 - Use ASCII for new text unless the edited file already requires Unicode.
 
+## End-of-Life Policy
+
+This project phases out end-of-life (EOL) dependencies:
+
+- Drop a Python version in the first release after it reaches end-of-life
+  (python.org status page). Python 3.9 was dropped in 1.4.14 and Python 3.10
+  in 1.6.0; Python 3.11 reaches end-of-life in October 2027.
+- Do not keep compatibility lines whose only purpose is to support an EOL
+  Python or an EOL or unmaintained dependency version.
+- Replace unmaintained dependencies rather than pinning around them. Known
+  exception still to retire: `pysftp` is unmaintained and forces the
+  `paramiko==3.5.1` pin and its open security advisory; replace it with
+  native Paramiko.
+- When dropping support, update `requires-python`, classifiers, Ruff
+  `target-version`, the retained CI matrix, README/MkDocs requirements and
+  this file together, and record it under "Removed" in CHANGELOG with the EOL
+  date. Earlier releases stay available for users who cannot upgrade.
+- Review EOL status before every release.
+
 ## Environment and Tests
 
 Use a uv-managed virtual environment inside the project, not conda. Both
@@ -75,14 +94,18 @@ release-triggered build/upload/PyPI workflow will not run while Actions are off.
 
 For a stable release:
 
-1. Update `pyproject.toml` version.
-2. Update wheel links in `README.md` and MkDocs markdown pages.
-3. Rebuild `dist/` from a clean working tree.
-4. Run tests and `twine check`.
-5. Commit release changes.
-6. Push `main`.
-7. Create and push the release tag, e.g. `v1.2.0`.
-8. Create the GitHub release and attach both wheel and sdist.
+1. Check end-of-life status first (see End-of-Life Policy): Python versions
+   in `requires-python`, pinned or capped dependencies, and unmaintained
+   packages. Drop or replace anything end-of-life in this release, or record
+   why it cannot be done yet. Report the result to the user before publishing.
+2. Update `pyproject.toml` version.
+3. Update wheel links in `README.md` and MkDocs markdown pages.
+4. Rebuild `dist/` from a clean working tree.
+5. Run tests and `twine check`, including the oldest supported Python.
+6. Commit release changes.
+7. Push `main`.
+8. Create and push the release tag, e.g. `v1.2.0`.
+9. Create the GitHub release and attach both wheel and sdist.
 
 Do not move a published tag unless the user explicitly approves it. If a tag is
 moved, verify the release source archive and attached assets still match the
@@ -171,8 +194,8 @@ changed deliberately.
   fallback that exposes partial data or replaces another extraction's output.
 - `export_all(dry_run=True)` must not download, collect records, write, delete,
   create folders, spawn pools or prompt. Local schema reads are allowed.
-- Polars 2.0 supports the Python 3.10 compatibility line; Python 3.11+ uses
-  Polars 2.1+. `num_workers` does not resize Polars' process-wide native pool;
+- The package requires Python 3.11+ and Polars >=2.1,<3; Python 3.10 support
+  ended in 1.6.0. `num_workers` does not resize Polars' process-wide native pool;
   set `POLARS_MAX_THREADS` before import and test budgets in fresh subprocesses.
 - String queries and pandas callables belong on the pandas path.
 

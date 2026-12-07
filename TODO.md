@@ -92,6 +92,12 @@ Paramiko release as part of the transport migration rather than blindly
 breaking `pysftp` compatibility. This issue is disclosed in the 1.5.0 release
 notes; no dependency upgrade or alert dismissal was performed.
 
+End-of-life review for 1.6.0 (2026-12-07): `pysftp` is unmaintained and is
+the only end-of-life dependency left after dropping Python 3.10. Under the
+End-of-Life Policy in AGENTS.md it must be replaced; the migration below was
+too large to include in 1.6.0, so the `paramiko==3.5.1` pin and advisory
+remain open and should be the priority for the next release.
+
 Proposed approach:
 - Add a small internal adapter layer, e.g. `src/moodys_datahub/sftp_backend.py`, that wraps `paramiko.SSHClient` and `open_sftp()`.
 - Make the adapter expose the operations the package already uses:
