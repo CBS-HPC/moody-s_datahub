@@ -104,6 +104,15 @@ confirms an exact snapshot cutoff or revision policy.
 - `profile_tables()`: profile multiple tables, including tables across multiple
   data products, with the same `file_scope` option.
 
+Result lifecycle: `process_all()`, `pandas_all()` and `polars_all()` return the
+full result and also keep it in `SFTP.dfs`. Selecting another table clears
+`SFTP.dfs`; repeated calls with explicit `files=` do not, and caller-held
+references are never cleared. Before another large extraction, drop your own
+reference and set `SFTP.dfs = None`, so two large results are not alive at
+once. The package does not clear results automatically or change return types.
+Prefer `export_all()` for large results; it writes the file and leaves
+`SFTP.dfs` unchanged.
+
 ### Diagnostics and state
 
 - `unresolved_exports`: copied, JSON-serializable discovery diagnostics with

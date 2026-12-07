@@ -25,6 +25,12 @@ All notable changes to this project should be documented in this file.
   missing or unreadable cgroup files fall back to host values. Explicit
   `num_workers` values are unchanged, and counts can only go down.
 
+### Documentation
+- Documented the result lifecycle for large extractions: materializing methods
+  also keep their result in `SFTP.dfs`, which table selection clears but
+  explicit `files=` runs and caller-held references do not. Release both before
+  another large extraction, or prefer `export_all()`.
+
 ## [1.5.0] - 2026-11-23
 
 ### Added

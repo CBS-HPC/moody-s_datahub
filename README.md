@@ -262,6 +262,23 @@ a fixed memory ceiling or remove download/spill disk requirements. `num_workers`
 still controls downloads, not the Polars native CPU pool. Set
 `POLARS_MAX_THREADS` before importing Polars or `moodys_datahub`.
 
+`process_all()`, `pandas_all()` and `polars_all()` also keep their full result
+in `SFTP.dfs`. Selecting another table clears `SFTP.dfs`; repeated calls with
+explicit `files=` do not, and nothing clears the variables you hold. Before
+starting another large extraction, release both, so the old result is not kept
+alive while the new one is built:
+
+```python
+df, _ = SFTP.process_all()
+df.to_parquet("results/table_a.parquet")
+del df
+SFTP.dfs = None
+```
+
+The package does not clear results for you, and return types are unchanged.
+For results that do not need to be in RAM, prefer `export_all()`, which writes
+the file directly and leaves `SFTP.dfs` untouched.
+
 After any `process_all()` call, inspect `SFTP.last_process_engine` and
 `SFTP.last_process_reason` to see which backend was used and why.
 
