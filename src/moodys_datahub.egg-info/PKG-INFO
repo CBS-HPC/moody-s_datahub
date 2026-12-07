@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: moodys_datahub
-Version: 1.5.0
+Version: 1.6.0
 Summary: Python tools for accessing and processing Moody's DataHub exports via SFTP.
 Author-email: Kristoffer Gulmark Poulsen <kgp.lib@cbs.dk>
 License-Expression: MIT
@@ -137,6 +137,27 @@ downloading, or changing selection. Existing explicit local files and a
 configured `local_path` take precedence. Without either, select a remote
 product and table first; incomplete selection raises a clear `ValueError`.
 File existence alone does not verify download completeness or integrity.
+
+Since 1.6.0, a download with one effective worker runs without
+a worker pool. To try bounded I/O threads before a large extraction, explicitly
+stage its selected files:
+
+```python
+SFTP.download_all(num_workers=4, async_mode=False, pool_method="threading")
+```
+
+Each transfer opens its own SFTP connection. Setting
+`SFTP.pool_method = "threading"` makes threads the session default instead,
+including the downloads that `polars_all()` and `export_all()` start
+internally. Otherwise multi-worker downloads keep the existing platform
+backend. `num_workers` does not control Polars' native scan threads. Do not run
+overlapping calls against the same download cache.
+
+When `num_workers` is omitted, automatic worker counts use the CPUs this
+process may actually use (CPU affinity and, on Linux, any cgroup v2 CPU quota)
+and the cgroup v2 memory limit when it is below host RAM. Explicit
+`num_workers` values are unchanged. This is a ceiling heuristic, not a memory
+guarantee.
 
 When `output_root` is set, auto-generated processed outputs are written below
 that root. Explicit `destination` values in `process_all()` still take
@@ -285,6 +306,23 @@ Streaming reduces intermediate/result memory pressure; it does not guarantee
 a fixed memory ceiling or remove download/spill disk requirements. `num_workers`
 still controls downloads, not the Polars native CPU pool. Set
 `POLARS_MAX_THREADS` before importing Polars or `moodys_datahub`.
+
+`process_all()`, `pandas_all()` and `polars_all()` also keep their full result
+in `SFTP.dfs`. Selecting another table clears `SFTP.dfs`; repeated calls with
+explicit `files=` do not, and nothing clears the variables you hold. Before
+starting another large extraction, release both, so the old result is not kept
+alive while the new one is built:
+
+```python
+df, _ = SFTP.process_all()
+df.to_parquet("results/table_a.parquet")
+del df
+SFTP.dfs = None
+```
+
+The package does not clear results for you, and return types are unchanged.
+For results that do not need to be in RAM, prefer `export_all()`, which writes
+the file directly and leaves `SFTP.dfs` untouched.
 
 After any `process_all()` call, inspect `SFTP.last_process_engine` and
 `SFTP.last_process_reason` to see which backend was used and why.
@@ -446,7 +484,7 @@ If you want a pinned wheel from a specific GitHub release, install it directly
 from the release assets:
 
 ```bash
-pip install https://github.com/CBS-HPC/moody-s_datahub/releases/download/v1.5.0/moodys_datahub-1.5.0-py3-none-any.whl
+pip install https://github.com/CBS-HPC/moody-s_datahub/releases/download/v1.6.0/moodys_datahub-1.6.0-py3-none-any.whl
 ```
 
 ### Install from a local wheel
@@ -455,7 +493,7 @@ Build the package locally and install the wheel from `dist/`:
 
 ```bash
 python -m build
-pip install dist/moodys_datahub-1.5.0-py3-none-any.whl
+pip install dist/moodys_datahub-1.6.0-py3-none-any.whl
 ```
 
 The package pins `paramiko==3.5.1` because the current `pysftp` dependency is
